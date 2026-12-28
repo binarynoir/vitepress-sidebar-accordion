@@ -1,3 +1,4 @@
+import { nextTick } from 'vue';
 import { ACTIVE_BRANCH_SELECTOR, GROUP_SELECTOR, OPEN_GROUP_SELECTOR } from './constants.js';
 
 /**
@@ -55,4 +56,34 @@ export function keepActiveBranchOnly(root: ParentNode = document): void {
     if (item.matches(GROUP_SELECTOR) && !isOpenGroup(item)) toggleGroup(item);
     closeOpenSiblings(item);
   }
+}
+
+function headerOf(item: Element): Element {
+  return item.querySelector(':scope > .item') ?? item;
+}
+
+/**
+ * Runs `change`, then scrolls the sidebar so `item`'s heading is where it was.
+ * Closing a long group above it would otherwise pull it out of view.
+ */
+export async function keepInPlace(item: Element, change: () => void): Promise<void> {
+  const header = headerOf(item);
+  const top = header.getBoundingClientRect().top;
+  change();
+  // Vue closes the groups on its next tick, still ahead of the next paint.
+  await nextTick();
+  const sidebar = item.closest('.VPSidebar');
+  const moved = header.getBoundingClientRect().top - top;
+  if (sidebar && moved) sidebar.scrollTop += moved;
+}
+
+/** The current page's link in the sidebar, or the nearest group above it, if it is in view. */
+export function getActiveItemInView(root: ParentNode = document): Element | undefined {
+  return Array.from(root.querySelectorAll(ACTIVE_BRANCH_SELECTOR))
+    .filter((item) => {
+      const view = item.closest('.VPSidebar')!.getBoundingClientRect();
+      const { top, bottom, height } = headerOf(item).getBoundingClientRect();
+      return height > 0 && bottom > view.top && top < view.bottom;
+    })
+    .pop();
 }

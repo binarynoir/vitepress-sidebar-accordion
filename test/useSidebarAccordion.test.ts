@@ -78,6 +78,66 @@ describe('handleSidebarClick', () => {
   });
 });
 
+/**
+ * Lays the sidebar out as a browser would: 30px a heading, shifted by its
+ * scroll position, with nothing inside a closed group.
+ */
+function layOut(sidebar: HTMLElement, height = 300): void {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this === sidebar) return new DOMRect(0, 0, 200, height);
+    const shown = Array.from(sidebar.querySelectorAll('.item')).filter(
+      (header) => !header.parentElement!.parentElement!.closest('.collapsed'),
+    );
+    const index = shown.indexOf(this);
+    return index < 0 ? new DOMRect() : new DOMRect(0, index * 30 - sidebar.scrollTop, 200, 30);
+  });
+}
+
+const topOf = (id: string) => byId(id).querySelector('.item')!.getBoundingClientRect().top;
+
+const longThenShort = (active = false) => [
+  { id: 'long', open: true, items: Array.from({ length: 30 }, (_, i) => ({ id: `page-${i}` })) },
+  { id: 'short', items: [{ id: 'short-intro', active }] },
+];
+
+describe('scroll position', () => {
+  it('keeps the group the reader opened in place when a long one above it closes', async () => {
+    const sidebar = renderSidebar(longThenShort());
+    layOut(sidebar);
+    sidebar.scrollTop = 800;
+    expect(topOf('short')).toBe(130);
+    byId('short').classList.remove('collapsed');
+    handleSidebarClick(readerClick(byId('short').querySelector('.caret')!));
+    await vi.runAllTimersAsync();
+    expect(openGroupIds()).toEqual(['short']);
+    expect(topOf('short')).toBe(130);
+  });
+
+  it('keeps the current page in place after navigating, if it is in view', async () => {
+    const sidebar = renderSidebar(longThenShort(true));
+    byId('short').classList.remove('collapsed');
+    layOut(sidebar);
+    sidebar.scrollTop = 800;
+    const app = mountAccordion();
+    route.path = '/short/intro';
+    await vi.runAllTimersAsync();
+    expect(openGroupIds()).toEqual(['short']);
+    expect(topOf('short-intro')).toBe(160);
+    app.unmount();
+  });
+
+  it('does not scroll after navigating when the current page is out of view', async () => {
+    const sidebar = renderSidebar(longThenShort(true));
+    layOut(sidebar);
+    const app = mountAccordion();
+    route.path = '/short/other';
+    await vi.runAllTimersAsync();
+    expect(openGroupIds()).toEqual(['short']);
+    expect(sidebar.scrollTop).toBe(0);
+    app.unmount();
+  });
+});
+
 describe('useSidebarAccordion', () => {
   it('listens for clicks while mounted', () => {
     const add = vi.spyOn(document, 'addEventListener');

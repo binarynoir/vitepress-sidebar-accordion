@@ -3,7 +3,14 @@
 // would fail to link there; on the namespace they are just `undefined`.
 import * as vitepress from 'vitepress';
 import { nextTick, onMounted, onUnmounted, watch } from 'vue';
-import { closeOpenSiblings, isOpenGroup, keepActiveBranchOnly, openActiveBranch } from './accordion.js';
+import {
+  closeOpenSiblings,
+  getActiveItemInView,
+  isOpenGroup,
+  keepActiveBranchOnly,
+  keepInPlace,
+  openActiveBranch,
+} from './accordion.js';
 import { FILTERING_CLASS, GROUP_SELECTOR, ITEM_HEADER_SELECTOR } from './constants.js';
 import { useSidebarFilter, type SidebarFilterOptions } from './useSidebarFilter.js';
 
@@ -20,7 +27,7 @@ export function handleSidebarClick(event: MouseEvent): void {
   // While filtering, groups are held open by the filter, not the reader.
   if (item.closest(`.${FILTERING_CLASS}`)) return;
   setTimeout(() => {
-    if (isOpenGroup(item)) closeOpenSiblings(item);
+    if (isOpenGroup(item)) void keepInPlace(item, () => closeOpenSiblings(item));
   });
 }
 
@@ -78,7 +85,13 @@ export function useSidebarAccordion(options: SidebarAccordionOptions = {}): void
     onMounted(() => document.addEventListener('click', handleSidebarClick, true));
     onUnmounted(() => document.removeEventListener('click', handleSidebarClick, true));
   }
-  const afterNavigate = closeOthers ? keepActiveBranchOnly : openActiveBranch;
+  const updateBranches = closeOthers ? keepActiveBranchOnly : openActiveBranch;
+  const afterNavigate = (): void => {
+    // Only a link the reader can see, such as the one they clicked, needs to stay put.
+    const item = getActiveItemInView();
+    if (item) void keepInPlace(item, () => updateBranches());
+    else updateBranches();
+  };
   watch(
     () => route.path,
     // VitePress opens the active branch on its own next tick; run after it.

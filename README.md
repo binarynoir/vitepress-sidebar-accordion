@@ -180,6 +180,8 @@ button a reader would press, and VitePress's own state stays in sync.
 - After each route change, once VitePress has opened the new page's branch,
   the accordion opens any group in that branch the reader had closed, and
   closes the branches beside it.
+- When groups close above the heading or link you clicked, the sidebar scrolls
+  to match, so it stays as close as it can to where it was on screen.
 - During the server-side build, `useSidebarAccordion()` does nothing.
 
 It reads VitePress's own class names (`.VPSidebarItem`, `.collapsible`,
